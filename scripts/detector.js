@@ -1,7 +1,10 @@
 // SurakshaSaathi - Real-Time Scam Detection Engine
 // Implements the 6-Step System Flow:
 // 1. Language Context -> 2. Content Submission -> 3. Input Processing (OCR/Text) -> 
-// 4. Heuristic Rule & Clue Engine -> 5. Risk Assessment (High/Uncertain/Low) -> 6. Vernacular Explain + Protect
+// 4. Local AI Classifier + Rule Clues -> 5. Risk Assessment (High/Uncertain/Low) -> 6. Vernacular Explain + Protect
+
+import { createWorker } from 'tesseract.js';
+import { classifySms } from './scam-sms-classifier.js';
 
 const SCAM_PATTERNS = [
   // Category 1: Digital Arrest & Law Enforcement Extortion
@@ -137,9 +140,10 @@ const SAMPLE_PRESETS = [
 class ScamDetector {
   constructor() {
     this.extractedText = "";
+    this.ocrWorkerPromise = null;
   }
 
-  // Analyzes raw text or extracted OCR text against heuristic scam signatures
+  // Combines the local text classifier with explainable scam-pattern rules.
   analyze(text) {
     const cleanText = text.toLowerCase().trim();
     if (!cleanText || cleanText.length < 5) {
@@ -172,69 +176,71 @@ class ScamDetector {
     // Check for legitimate markers (official bank UTR without links or extortion)
     const isLegitBankPattern = cleanText.includes("credited with inr") || 
       (cleanText.includes("avail bal:") && !cleanText.includes("http") && !cleanText.includes("apk") && !cleanText.includes("warrant"));
+    const modelPrediction = classifySms(text);
 
     // Compute Risk Assessment
     let riskLevel = "low"; // "high", "uncertain", "low"
-    let confidence = 95;
-    let titleKey = "lowRiskTitle";
 
-    if (highRiskCount >= 1) {
+    if (highRiskCount >= 1 || (modelPrediction.supported && modelPrediction.highRisk)) {
       riskLevel = "high";
-      confidence = Math.min(98, 85 + (highRiskCount * 5));
+    } else if (modelPrediction.supported && modelPrediction.flagged) {
+      riskLevel = "uncertain";
     } else if (uncertainCount >= 1 || (cleanText.includes("urgent") && cleanText.includes("call"))) {
       riskLevel = "uncertain";
-      confidence = 72;
     } else if (isLegitBankPattern && highRiskCount === 0) {
       riskLevel = "low";
-      confidence = 94;
     } else {
       // General short text without recognized threats
       riskLevel = "uncertain";
-      confidence = 60;
     }
 
     return {
       rawText: text,
       riskLevel: riskLevel, // 'high' | 'uncertain' | 'low'
-      confidenceScore: confidence,
       clues: detectedClues,
-      isLegitBank: isLegitBankPattern
+      isLegitBank: isLegitBankPattern,
+      modelPrediction
     };
   }
 
-  // Simulated OCR processing for screenshots
+  async getOcrWorker() {
+    if (!this.ocrWorkerPromise) {
+      this.ocrWorkerPromise = createWorker('eng');
+    }
+    return this.ocrWorkerPromise;
+  }
+
+  // Reads text from the uploaded screenshot with on-device browser OCR.
   async processImage(file) {
-    return new Promise((resolve, reject) => {
-      // In a pure offline PWA, read file metadata and use heuristic OCR parser
-      const reader = new FileReader();
-      reader.onerror = () => reject(reader.error || new Error(`Failed to read image: ${file.name}`));
-      reader.onabort = () => reject(new Error(`Image reading was aborted: ${file.name}`));
-      reader.onload = (e) => {
-        const dataUrl = e.target.result;
-        const fname = (file.name || "").toLowerCase();
+    const bitmap = await createImageBitmap(file);
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    try {
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Could not create a canvas to process the image.');
+      context.drawImage(bitmap, 0, 0);
+    } finally {
+      bitmap.close();
+    }
+    const dataUrl = canvas.toDataURL('image/png');
 
-        // Detect keywords from filename or provide realistic OCR extraction
-        let simulatedExtracted = "Scanned Content from Screenshot: ";
-        if (fname.includes("paytm") || fname.includes("phonepe") || fname.includes("spoof") || fname.includes("screen")) {
-          simulatedExtracted += "Payment Successful ₹ 480.00. Paid to Sri Lakshmi Store. Txn ID TXN98472918471. Customer green tick screen.";
-        } else if (fname.includes("cbi") || fname.includes("police") || fname.includes("arrest")) {
-          simulatedExtracted += "CRIME BRANCH NOTICE: Cambodia illegal parcel narcotics seizure. Warrant issued. Digital arrest video call.";
-        } else if (fname.includes("qr") || fname.includes("cashback") || fname.includes("voucher")) {
-          simulatedExtracted += "Receive ₹ 3,000 Voucher. Scan QR code and enter 4-digit UPI PIN to credit your bank account.";
-        } else if (fname.includes("bill") || fname.includes("power") || fname.includes("apk")) {
-          simulatedExtracted += "Electricity disconnection notice tonight 9:30 PM. Download Electricity_Bill.apk or call 9876543210.";
-        } else {
-          simulatedExtracted += `Image: ${file.name} (Resolution: ${file.size} bytes). Warning: Verify sender identity and never share OTP or UPI PIN.`;
-        }
+    const worker = await this.getOcrWorker();
+    const result = await worker.recognize(dataUrl);
+    const extractedText = (result?.data?.text || '').trim();
 
-        resolve({
-          imageUrl: dataUrl,
-          text: simulatedExtracted
-        });
-      };
-      reader.readAsDataURL(file);
-    });
+    return {
+      imageUrl: dataUrl,
+      text: extractedText,
+      ocrConfidence: result?.data?.confidence ?? null
+    };
+  }
+
+  async analyzeImage(imageUrl, onProgress) {
+    const { analyzeScreenshot } = await import('./visual-analyzer.js');
+    return analyzeScreenshot(imageUrl, onProgress);
   }
 }
 
+window.SAMPLE_PRESETS = SAMPLE_PRESETS;
 window.scamDetector = new ScamDetector();

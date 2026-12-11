@@ -1,5 +1,13 @@
 // SurakshaSaathi - Main Application Controller
 
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, character => ({
+  '&': '&amp;',
+  '<': '&lt;',
+  '>': '&gt;',
+  '"': '&quot;',
+  "'": '&#39;'
+})[character]);
+
 const UI_STRINGS = {
   appName: {
     en: "SurakshaSaathi",
@@ -102,7 +110,7 @@ const UI_STRINGS = {
   inputProcessing: { en: "Input Processing", te: "ఇన్‌పుట్ ప్రాసెసింగ్", kn: "ಇನ್‌ಪುಟ್ ಪ್ರಕ್ರಿಯೆ" },
   textOcr: { en: "Text/OCR extraction", te: "టెక్స్ట్/OCR వెలికితీత", kn: "ಪಠ್ಯ/OCR ಹೊರತೆಗೆಯುವಿಕೆ" },
   detectionEngine: { en: "Detection Engine", te: "గుర్తింపు ఇంజిన్", kn: "ಪತ್ತೆ ಎಂಜಿನ್" },
-  rulesAi: { en: "Rules & AI Heuristics", te: "నియమాలు మరియు AI విశ్లేషణ", kn: "ನಿಯಮಗಳು ಮತ್ತು AI ವಿಶ್ಲೇಷಣೆ" },
+  rulesAi: { en: "Local AI Model + Safety Rules", te: "స్థానిక AI నమూనా + భద్రతా నియమాలు", kn: "ಸ್ಥಳೀಯ AI ಮಾದರಿ + ಸುರಕ್ಷತಾ ನಿಯಮಗಳು" },
   riskAssessment: { en: "Risk Assessment", te: "ప్రమాద అంచనా", kn: "ಅಪಾಯದ ಮೌಲ್ಯಮಾಪನ" },
   riskLevels: { en: "High / Uncertain / Low", te: "అధిక / అనిశ్చితం / తక్కువ", kn: "ಹೆಚ್ಚು / ಅನಿಶ್ಚಿತ / ಕಡಿಮೆ" },
   explainProtect: { en: "Explain + Protect", te: "వివరించి + రక్షించండి", kn: "ವಿವರಿಸಿ + ರಕ್ಷಿಸಿ" },
@@ -112,29 +120,44 @@ const UI_STRINGS = {
   uploadScreenshot: { en: "📸 Upload Screenshot / Image", te: "📸 స్క్రీన్‌షాట్ / చిత్రాన్ని అప్‌లోడ్ చేయండి", kn: "📸 ಸ್ಕ್ರೀನ್‌ಶಾಟ್ / ಚಿತ್ರವನ್ನು ಅಪ್‌ಲೋಡ್ ಮಾಡಿ" },
   demoSamples: { en: "⚡ Instant Demo Samples (Presets)", te: "⚡ తక్షణ డెమో నమూనాలు", kn: "⚡ ತ್ವರಿತ ಡೆಮೊ ಮಾದರಿಗಳು" },
   textPlaceholder: { en: "Paste suspicious SMS, WhatsApp message, UPI payment handle, or describe a phone call you received...", te: "అనుమానాస్పద SMS, వాట్సాప్ సందేశం, UPI చెల్లింపు వివరాలను అతికించండి లేదా వచ్చిన కాల్‌ను వివరించండి...", kn: "ಅನುಮಾನಾಸ್ಪದ SMS, WhatsApp ಸಂದೇಶ, UPI ಪಾವತಿ ವಿವರಗಳನ್ನು ಅಂಟಿಸಿ ಅಥವಾ ಬಂದ ಕರೆಯನ್ನು ವಿವರಿಸಿ..." },
-  uploadPrompt: { en: "Click to select one or more screenshots", te: "ఒకటి లేదా అంతకంటే ఎక్కువ స్క్రీన్‌షాట్‌లను ఎంచుకోవడానికి క్లిక్ చేయండి", kn: "ಒಂದು ಅಥವಾ ಹೆಚ್ಚಿನ ಸ್ಕ್ರೀನ್‌ಶಾಟ್‌ಗಳನ್ನು ಆಯ್ಕೆ ಮಾಡಲು ಕ್ಲಿಕ್ ಮಾಡಿ" },
-  supportedImageTypes: { en: "Supports PNG, JPG, WebP (Payment screens, WhatsApp chats, SMS alerts)", te: "PNG, JPG, WebP చిత్రాలకు మద్దతు ఉంది (చెల్లింపు స్క్రీన్‌లు, వాట్సాప్ చాట్‌లు, SMS హెచ్చరికలు)", kn: "PNG, JPG, WebP ಚಿತ್ರಗಳನ್ನು ಬೆಂಬಲಿಸುತ್ತದೆ (ಪಾವತಿ ಪರದೆಗಳು, WhatsApp ಚಾಟ್‌ಗಳು, SMS ಎಚ್ಚರಿಕೆಗಳು)" },
-  unsupportedImage: { en: "Please select only PNG, JPG, JPEG, or WebP images.", te: "దయచేసి PNG, JPG, JPEG లేదా WebP చిత్రాలను మాత్రమే ఎంచుకోండి.", kn: "ದಯವಿಟ್ಟು PNG, JPG, JPEG ಅಥವಾ WebP ಚಿತ್ರಗಳನ್ನು ಮಾತ್ರ ಆಯ್ಕೆಮಾಡಿ." },
-  tooManyImages: { en: "Please select up to 10 images at a time.", te: "ఒకేసారి గరిష్టంగా 10 చిత్రాలను ఎంచుకోండి.", kn: "ಒಮ್ಮೆ ಗರಿಷ್ಠ 10 ಚಿತ್ರಗಳನ್ನು ಆಯ್ಕೆಮಾಡಿ." },
+  uploadPrompt: { en: "Click to select screenshots; select again to add more (up to 10)", te: "స్క్రీన్‌షాట్‌లను ఎంచుకోవడానికి క్లిక్ చేయండి; మరిన్ని జోడించడానికి మళ్లీ ఎంచుకోండి (గరిష్ఠంగా 10)", kn: "ಸ್ಕ್ರೀನ್‌ಶಾಟ್‌ಗಳನ್ನು ಆಯ್ಕೆ ಮಾಡಲು ಕ್ಲಿಕ್ ಮಾಡಿ; ಇನ್ನಷ್ಟು ಸೇರಿಸಲು ಮತ್ತೆ ಆಯ್ಕೆಮಾಡಿ (ಗರಿಷ್ಠ 10)" },
+  supportedImageTypes: { en: "Use a browser-supported image format (PNG, JPG, WebP, GIF, BMP, and others)", te: "బ్రౌజర్ మద్దతు ఉన్న చిత్ర ఫార్మాట్‌ను ఉపయోగించండి (PNG, JPG, WebP, GIF, BMP మొదలైనవి)", kn: "ಬ್ರೌಸರ್ ಬೆಂಬಲಿಸುವ ಚಿತ್ರ ಸ್ವರೂಪ ಬಳಸಿ (PNG, JPG, WebP, GIF, BMP ಇತ್ಯಾದಿ)" },
+  unsupportedImage: { en: "Please select image files only.", te: "దయచేసి చిత్ర ఫైళ్లను మాత్రమే ఎంచుకోండి.", kn: "ದಯವಿಟ್ಟು ಚಿತ್ರ ಫೈಲ್‌ಗಳನ್ನು ಮಾತ್ರ ಆಯ್ಕೆಮಾಡಿ." },
+  tooManyImages: { en: "You can add up to 10 images in total. Remove some images or start again to continue.", te: "మొత్తం గరిష్టంగా 10 చిత్రాలను జోడించవచ్చు. కొనసాగించడానికి కొన్ని చిత్రాలను తొలగించండి లేదా మళ్లీ ప్రారంభించండి.", kn: "ಒಟ್ಟು ಗರಿಷ್ಠ 10 ಚಿತ್ರಗಳನ್ನು ಸೇರಿಸಬಹುದು. ಮುಂದುವರಿಸಲು ಕೆಲವು ಚಿತ್ರಗಳನ್ನು ತೆಗೆದುಹಾಕಿ ಅಥವಾ ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ." },
+  removeImage: { en: "Remove", te: "తొలగించు", kn: "ತೆಗೆದುಹಾಕಿ" },
+  removeAllImages: { en: "Remove all", te: "అన్నీ తొలగించు", kn: "ಎಲ್ಲವನ್ನೂ ತೆಗೆದುಹಾಕಿ" },
   dropImagesHere: { en: "Or drop the images here", te: "లేదా చిత్రాలను ఇక్కడ వదలండి", kn: "ಅಥವಾ ಚಿತ್ರಗಳನ್ನು ಇಲ್ಲಿ ಬಿಡಿ" },
   presetPrompt: { en: "Click any sample below to instantly load real-life scam vectors for your review demonstration:", te: "మీ ప్రదర్శన కోసం నిజ జీవిత మోసాల ఉదాహరణలను లోడ్ చేయడానికి కింది నమూనాను క్లిక్ చేయండి:", kn: "ನಿಮ್ಮ ಪ್ರದರ್ಶನಕ್ಕಾಗಿ ನೈಜ ವಂಚನೆ ಉದಾಹರಣೆಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಕೆಳಗಿನ ಮಾದರಿಯನ್ನು ಕ್ಲಿಕ್ ಮಾಡಿ:" },
   analyzeRisk: { en: "Analyze & Check Scam Risk 🔍", te: "విశ్లేషించి మోస ప్రమాదాన్ని తనిఖీ చేయండి 🔍", kn: "ವಿಶ್ಲೇಷಿಸಿ ಮತ್ತು ವಂಚನೆ ಅಪಾಯ ಪರಿಶೀಲಿಸಿ 🔍" },
   processingImages: { en: "Processing {count} screenshots...", te: "{count} స్క్రీన్‌షాట్‌లను ప్రాసెస్ చేస్తోంది...", kn: "{count} ಸ್ಕ್ರೀನ್‌ಶಾಟ್‌ಗಳನ್ನು ಪ್ರಕ್ರಿಯೆಗೊಳಿಸಲಾಗುತ್ತಿದೆ..." },
-  imageProcessingError: { en: "One or more images could not be read. Please try selecting them again.", te: "ఒకటి లేదా అంతకంటే ఎక్కువ చిత్రాలను చదవడం సాధ్యం కాలేదు. మళ్లీ ఎంచుకుని ప్రయత్నించండి.", kn: "ಒಂದು ಅಥವಾ ಹೆಚ್ಚಿನ ಚಿತ್ರಗಳನ್ನು ಓದಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಆಯ್ಕೆ ಮಾಡಿ ಪ್ರಯತ್ನಿಸಿ." },
+  imageProcessingError: { en: "One or more images could not be opened by this browser. Try PNG, JPG, or WebP.", te: "ఈ బ్రౌజర్‌లో ఒకటి లేదా అంతకంటే ఎక్కువ చిత్రాలను తెరవలేకపోయాం. PNG, JPG లేదా WebP ప్రయత్నించండి.", kn: "ಈ ಬ್ರೌಸರ್‌ನಲ್ಲಿ ಒಂದು ಅಥವಾ ಹೆಚ್ಚಿನ ಚಿತ್ರಗಳನ್ನು ತೆರೆಯಲಾಗಲಿಲ್ಲ. PNG, JPG ಅಥವಾ WebP ಪ್ರಯತ್ನಿಸಿ." },
+  noTextDetected: { en: "OCR could not read text from this image. The visual AI can still inspect it.", te: "ఈ చిత్రంలోని వచనాన్ని OCR చదవలేకపోయింది. అయినప్పటికీ విజువల్ AI చిత్రాన్ని పరిశీలిస్తుంది.", kn: "ಈ ಚಿತ್ರದಲ್ಲಿನ ಪಠ್ಯವನ್ನು OCR ಓದಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಆದರೂ ದೃಶ್ಯ AI ಚಿತ್ರವನ್ನು ಪರಿಶೀಲಿಸಬಹುದು." },
   uploadedScreenshot: { en: "Uploaded Screenshot", te: "అప్‌లోడ్ చేసిన స్క్రీన్‌షాట్", kn: "ಅಪ್‌ಲೋಡ್ ಮಾಡಿದ ಸ್ಕ್ರೀನ್‌ಶಾಟ್" },
   extractedTextReady: { en: "Extracted text ready for analysis", te: "వెలికితీసిన వచనం విశ్లేషణకు సిద్ధంగా ఉంది", kn: "ಹೊರತೆಗೆದ ಪಠ್ಯ ವಿಶ್ಲೇಷಣೆಗೆ ಸಿದ್ಧವಾಗಿದೆ" },
   enterMessageAlert: { en: "Please enter a message or upload a screenshot to analyze.", te: "విశ్లేషించడానికి సందేశాన్ని నమోదు చేయండి లేదా స్క్రీన్‌షాట్‌ను అప్‌లోడ్ చేయండి.", kn: "ವಿಶ್ಲೇಷಿಸಲು ಸಂದೇಶವನ್ನು ನಮೂದಿಸಿ ಅಥವಾ ಸ್ಕ್ರೀನ್‌ಶಾಟ್ ಅಪ್‌ಲೋಡ್ ಮಾಡಿ." },
   processingInput: { en: "Processing Input & Running Scam Detection Engine...", te: "ఇన్‌పుట్‌ను ప్రాసెస్ చేసి మోస గుర్తింపు ఇంజిన్‌ను నడుపుతోంది...", kn: "ಇನ್‌ಪುಟ್ ಪ್ರಕ್ರಿಯೆಗೊಳಿಸಿ ವಂಚನೆ ಪತ್ತೆ ಎಂಜಿನ್ ಚಾಲನೆಯಲ್ಲಿದೆ..." },
-  extractingKeywords: { en: "Extracting keywords, cross-referencing UPI & Digital Arrest threat signatures", te: "కీలక పదాలను వెలికితీసి, UPI మరియు డిజిటల్ అరెస్ట్ ముప్పు గుర్తులతో పోలుస్తోంది", kn: "ಮುಖ್ಯ ಪದಗಳನ್ನು ಹೊರತೆಗೆದು, UPI ಮತ್ತು ಡಿಜಿಟಲ್ ಅರೆಸ್ಟ್ ಬೆದರಿಕೆ ಗುರುತುಗಳೊಂದಿಗೆ ಹೋಲಿಸಲಾಗುತ್ತಿದೆ" },
+  extractingKeywords: { en: "Running the on-device text model and checking known warning patterns", te: "పరికరంలోని వచన నమూనాను నడిపి తెలిసిన హెచ్చరిక నమూనాలను తనిఖీ చేస్తోంది", kn: "ಸಾಧನದಲ್ಲಿನ ಪಠ್ಯ ಮಾದರಿಯನ್ನು ಚಲಾಯಿಸಿ ಪರಿಚಿತ ಎಚ್ಚರಿಕೆ ಮಾದರಿಗಳನ್ನು ಪರಿಶೀಲಿಸಲಾಗುತ್ತಿದೆ" },
   highRisk: { en: "HIGH RISK SCAM DETECTED", te: "అధిక ప్రమాదం: సైబర్ మోసం గుర్తించబడింది", kn: "ಹೆಚ್ಚಿನ ಅಪಾಯ: ಸೈಬರ್ ವಂಚನೆ ಪತ್ತೆಯಾಗಿದೆ" },
   uncertainRisk: { en: "UNCERTAIN / PROCEED WITH CAUTION", te: "అనుమానాస్పదం: జాగ్రత్తగా ఉండండి", kn: "ಅನುಮಾನಾಸ್ಪದ: ಜಾಗರೂಕರಾಗಿರಿ" },
   lowRisk: { en: "LOWER RISK / STANDARD PATTERN", te: "తక్కువ ప్రమాదం: సాధారణ సందేశం", kn: "ಕಡಿಮೆ ಅಪಾಯ: ಸಾಮಾನ್ಯ ಸಂದೇಶ" },
-  noClues: { en: "No overt extortion or known malicious reverse-charge keywords found.", te: "బెదిరింపు లేదా తెలిసిన హానికరమైన రివర్స్-చార్జ్ పదాలు కనిపించలేదు.", kn: "ಸ್ಪಷ್ಟ ಬೆದರಿಕೆ ಅಥವಾ ಪರಿಚಿತ ಹಾನಿಕಾರಕ ರಿವರ್ಸ್-ಚಾರ್ಜ್ ಪದಗಳು ಕಂಡುಬಂದಿಲ್ಲ." },
+  noClues: { en: "No known warning keywords matched the safety rules.", te: "భద్రతా నియమాల్లో తెలిసిన హెచ్చరిక పదాలు సరిపోలలేదు.", kn: "ಸುರಕ್ಷತಾ ನಿಯಮಗಳಲ್ಲಿ ಪರಿಚಿತ ಎಚ್ಚರಿಕೆ ಪದಗಳು ಹೊಂದಿಕೆಯಾಗಲಿಲ್ಲ." },
+  localModelTitle: { en: "On-device AI text model", te: "పరికరంలో పనిచేసే AI వచన నమూనా", kn: "ಸಾಧನದಲ್ಲೇ ಕಾರ್ಯನಿರ್ವಹಿಸುವ AI ಪಠ್ಯ ಮಾದರಿ" },
+  modelScamSignal: { en: "The model found scam/spam-like patterns", te: "మోసం/స్పామ్‌లాంటి నమూనాలను మోడల్ గుర్తించింది", kn: "ವಂಚನೆ/ಸ್ಪ್ಯಾಮ್‌ನಂತಹ ಮಾದರಿಗಳನ್ನು ಮಾದರಿ ಗುರುತಿಸಿದೆ" },
+  modelNoSignal: { en: "The model found no strong scam-like signal; this does not prove the message is safe", te: "మోస సూచన బలంగా కనిపించలేదు; అయినా సందేశం సురక్షితమని నిరూపణ కాదు", kn: "ಬಲವಾದ ವಂಚನೆ ಸೂಚನೆ ಕಂಡುಬಂದಿಲ್ಲ; ಇದರಿಂದ ಸಂದೇಶ ಸುರಕ್ಷಿತವೆಂದು ಸಾಬೀತಾಗುವುದಿಲ್ಲ" },
+  modelScore: { en: "Scam-like score", te: "మోస సూచిక స్కోరు", kn: "ವಂಚನೆ ಸೂಚಕ ಅಂಕ" },
+  modelUnsupported: { en: "This model currently supports English/Latin-script text only.", te: "ఈ మోడల్ ప్రస్తుతం ఇంగ్లీష్/లాటిన్ లిపి వచనానికే మద్దతు ఇస్తుంది.", kn: "ಈ ಮಾದರಿ ಪ್ರಸ್ತುತ ಇಂಗ್ಲಿಷ್/ಲ್ಯಾಟಿನ್ ಲಿಪಿಯ ಪಠ್ಯಕ್ಕೆ ಮಾತ್ರ ಬೆಂಬಲ ನೀಡುತ್ತದೆ." },
+  modelNoText: { en: "No readable text was available for the SMS classifier.", te: "SMS మోడల్ విశ్లేషణకు చదవగలిగే వచనం అందుబాటులో లేదు.", kn: "SMS ಮಾದರಿಯ ಪರಿಶೀಲನೆಗೆ ಓದಬಹುದಾದ ಪಠ್ಯ ಲಭ್ಯವಿರಲಿಲ್ಲ." },
+  modelDisclaimer: { en: "Runs on this device. Trained mainly on English SMS; treat it as a second opinion, not proof.", te: "ఈ పరికరంలోనే నడుస్తుంది. ప్రధానంగా ఇంగ్లీష్ SMSతో శిక్షణ పొందింది; రెండవ అభిప్రాయంగా మాత్రమే చూడండి.", kn: "ಈ ಸಾಧನದಲ್ಲೇ ಕಾರ್ಯನಿರ್ವಹಿಸುತ್ತದೆ. ಮುಖ್ಯವಾಗಿ ಇಂಗ್ಲಿಷ್ SMS ಮೂಲಕ ತರಬೇತಿ ಪಡೆದಿದೆ; ಇದನ್ನು ಎರಡನೇ ಅಭಿಪ್ರಾಯವಾಗಿ ಮಾತ್ರ ಪರಿಗಣಿಸಿ." },
+  visualAnalysisTitle: { en: "Direct visual AI observations", te: "చిత్రంపై నేరుగా AI పరిశీలనలు", kn: "ಚಿತ್ರದ ನೇರ AI ದೃಶ್ಯ ಪರಿಶೀಲನೆ" },
+  visualAnalysisDisclaimer: { en: "General-purpose image model; it can misread details and is not trained specifically for scam detection. Confirm visible evidence yourself.", te: "ఇది సాధారణ చిత్ర నమూనా; వివరాలను తప్పుగా అర్థం చేసుకోవచ్చు, ప్రత్యేకంగా మోసాల గుర్తింపుకు శిక్షణ పొందలేదు. కనిపించే ఆధారాలను స్వయంగా నిర్ధారించండి.", kn: "ಇದು ಸಾಮಾನ್ಯ ಚಿತ್ರ ಮಾದರಿ; ವಿವರಗಳನ್ನು ತಪ್ಪಾಗಿ ಅರ್ಥೈಸಬಹುದು ಮತ್ತು ವಂಚನೆ ಪತ್ತೆಗೆ ವಿಶೇಷವಾಗಿ ತರಬೇತಿ ಪಡೆದಿಲ್ಲ. ಕಾಣುವ ಸಾಕ್ಷ್ಯವನ್ನು ನೀವೇ ಪರಿಶೀಲಿಸಿ." },
+  visualAnalysisError: { en: "Direct visual analysis could not run. Text/OCR analysis is shown where available.", te: "నేరుగా చిత్ర విశ్లేషణ చేయలేకపోయాం. అందుబాటులో ఉన్నప్పుడు OCR/వచన విశ్లేషణ చూపించబడింది.", kn: "ನೇರ ದೃಶ್ಯ ವಿಶ್ಲೇಷಣೆ ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಲಭ್ಯವಿದ್ದರೆ OCR/ಪಠ್ಯ ವಿಶ್ಲೇಷಣೆಯನ್ನು ತೋರಿಸಲಾಗಿದೆ." },
+  loadingVisualModel: { en: "Loading local visual AI model. First download is about 260 MB of model files, plus the runtime; later runs use the browser cache.", te: "స్థానిక విజువల్ AI నమూనాను లోడ్ చేస్తోంది. మొదట సుమారు 260 MB మోడల్ ఫైళ్లు, అదనంగా runtime డౌన్‌లోడ్ అవుతాయి; తరువాత బ్రౌజర్ క్యాష్ ఉపయోగిస్తుంది.", kn: "ಸ್ಥಳೀಯ ದೃಶ್ಯ AI ಮಾದರಿಯನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ. ಮೊದಲ ಬಾರಿ ಸುಮಾರು 260 MB ಮಾದರಿ ಫೈಲ್‌ಗಳ ಜೊತೆಗೆ runtime ಡೌನ್‌ಲೋಡ್ ಆಗುತ್ತದೆ; ನಂತರ ಬ್ರೌಸರ್ ಕ್ಯಾಶ್ ಬಳಸುತ್ತದೆ." },
+  visualModelProgress: { en: "Loading visual model: {progress}%", te: "విజువల్ నమూనా లోడ్: {progress}%", kn: "ದೃಶ್ಯ ಮಾದರಿ ಲೋಡ್: {progress}%" },
+  analyzingImage: { en: "Visually analyzing image {current} of {total}...", te: "{total}లో {current}వ చిత్రాన్ని దృశ్యపరంగా విశ్లేషిస్తోంది...", kn: "{total}ರಲ್ಲಿ {current}ನೇ ಚಿತ್ರವನ್ನು ದೃಶ್ಯವಾಗಿ ವಿಶ್ಲೇಷಿಸಲಾಗುತ್ತಿದೆ..." },
   legitimateTransaction: { en: "Standard transaction message received. Ensure you personally initiated or expected this deposit.", te: "సాధారణ లావాదేవీ సందేశం. ఈ డిపాజిట్‌ను మీరు ప్రారంభించారని లేదా ఆశించారని నిర్ధారించుకోండి.", kn: "ಸಾಮಾನ್ಯ ವಹಿವಾಟು ಸಂದೇಶ ಬಂದಿದೆ. ಈ ಜಮೆಯನ್ನು ನೀವೇ ಪ್ರಾರಂಭಿಸಿದ್ದೀರಿ ಅಥವಾ ನಿರೀಕ್ಷಿಸಿದ್ದೀರಿ ಎಂದು ಖಚಿತಪಡಿಸಿಕೊಳ್ಳಿ." },
   neverSharePin: { en: "Never share your secret UPI PIN or OTP with anyone claiming to reverse payments.", te: "చెల్లింపును రద్దు చేస్తామని చెప్పేవారితో మీ UPI PIN లేదా OTPను ఎప్పుడూ పంచుకోవద్దు.", kn: "ಪಾವತಿಯನ್ನು ಹಿಂತಿರುಗಿಸುವುದಾಗಿ ಹೇಳುವ ಯಾರೊಂದಿಗೂ ನಿಮ್ಮ UPI PIN ಅಥವಾ OTP ಹಂಚಿಕೊಳ್ಳಬೇಡಿ." },
   verifySender: { en: "Verify the sender identity directly through official contact channels, NOT via numbers given in the text.", te: "సందేశంలో ఇచ్చిన నంబర్ల ద్వారా కాకుండా అధికారిక మార్గాల ద్వారా పంపినవారి గుర్తింపును తనిఖీ చేయండి.", kn: "ಸಂದೇಶದಲ್ಲಿರುವ ಸಂಖ್ಯೆಗಳ ಮೂಲಕವಲ್ಲ, ಅಧಿಕೃತ ಸಂಪರ್ಕ ಮಾರ್ಗಗಳ ಮೂಲಕ ಕಳುಹಿಸಿದವರ ಗುರುತನ್ನು ಪರಿಶೀಲಿಸಿ." },
-  confidenceScore: { en: "Confidence Score:", te: "నమ్మక స్థాయి:", kn: "ವಿಶ್ವಾಸಾರ್ಹತೆ ಅಂಕ:" },
-  heuristicMatch: { en: "Heuristic Match", te: "నియమాల ఆధారిత సరిపోలిక", kn: "ಹ್ಯೂರಿಸ್ಟಿಕ್ ಹೊಂದಾಣಿಕೆ" },
+  heuristicMatch: { en: "Local AI model + safety rules", te: "స్థానిక AI నమూనా + భద్రతా నియమాలు", kn: "ಸ್ಥಳೀಯ AI ಮಾದರಿ + ಸುರಕ್ಷತಾ ನಿಯಮಗಳು" },
   detectedClues: { en: "Step 3 & 4: Detected Warning Signs & Scam Clues", te: "దశ 3 మరియు 4: గుర్తించిన హెచ్చరిక సంకేతాలు మరియు మోస సూచనలు", kn: "ಹಂತ 3 ಮತ್ತು 4: ಪತ್ತೆಯಾದ ಎಚ್ಚರಿಕೆ ಚಿಹ್ನೆಗಳು ಮತ್ತು ವಂಚನೆ ಸುಳಿವುಗಳು" },
   inputAnalyzed: { en: "Input Text Analyzed:", te: "విశ్లేషించిన ఇన్‌పుట్:", kn: "ವಿಶ್ಲೇಷಿಸಿದ ಇನ್‌ಪುಟ್ ಪಠ್ಯ:" },
   stepSixAdvice: { en: "🛡️ Step 6: Explain & Protect (Actionable Next Steps)", te: "🛡️ దశ 6: వివరణ మరియు రక్షణ (తదుపరి చర్యలు)", kn: "🛡️ ಹಂತ 6: ವಿವರಿಸಿ ಮತ್ತು ರಕ್ಷಿಸಿ (ಮುಂದಿನ ಕ್ರಮಗಳು)" },
@@ -748,7 +771,7 @@ class App {
     const lang = this.currentLang;
     this.uploadedImageResults = [];
 
-    const presetsHtml = SAMPLE_PRESETS.map(p => `
+    const presetsHtml = (window.SAMPLE_PRESETS || []).map(p => `
       <button class="preset-chip" onclick="window.app.applySamplePreset('${p.id}')">
         ${p.label[lang] || p.label['en']}
       </button>
@@ -872,7 +895,7 @@ class App {
   }
 
   applySamplePreset(presetId) {
-    const preset = SAMPLE_PRESETS.find(p => p.id === presetId);
+    const preset = (window.SAMPLE_PRESETS || []).find(p => p.id === presetId);
     if (!preset) return;
     this.setScannerTab('text');
     const textarea = document.getElementById('scannerTextInput');
@@ -888,6 +911,51 @@ class App {
     const files = Array.from(event.target.files || []);
     await this.processScreenshotFiles(files);
     event.target.value = '';
+  }
+
+  removeScreenshot(index) {
+    if (!Array.isArray(this.uploadedImageResults)) return;
+    this.uploadedImageResults.splice(index, 1);
+    this.renderUploadedImageResults();
+  }
+
+  removeAllScreenshots() {
+    this.uploadedImageResults = [];
+    this.renderUploadedImageResults();
+  }
+
+  renderUploadedImageResults() {
+    const previewBox = document.getElementById('imagePreviewBox');
+    const textarea = document.getElementById('scannerTextInput');
+    const results = this.uploadedImageResults || [];
+
+    if (textarea) {
+      textarea.value = results.map(result => result.text).join('\n\n');
+    }
+    if (!previewBox) return;
+
+    if (results.length === 0) {
+      previewBox.innerHTML = '';
+      previewBox.classList.add('hidden');
+      return;
+    }
+
+    previewBox.classList.remove('hidden');
+    previewBox.innerHTML = `
+      <div class="uploaded-images-grid">
+        ${results.map((result, index) => `
+          <figure class="uploaded-image-preview">
+            <img src="${result.imageUrl}" alt="${UI_STRINGS.uploadedScreenshot[this.currentLang]} ${index + 1}">
+            <figcaption>${UI_STRINGS.uploadedScreenshot[this.currentLang]} ${index + 1}</figcaption>
+            <button type="button" class="remove-image-btn" onclick="window.app.removeScreenshot(${index})">${UI_STRINGS.removeImage[this.currentLang]}</button>
+          </figure>
+        `).join('')}
+      </div>
+      <div class="uploaded-images-actions">
+        <p class="small-text" style="color: var(--text-muted);">${UI_STRINGS.extractedTextReady[this.currentLang]} (${results.length})</p>
+        <button type="button" class="remove-all-images-btn" onclick="window.app.removeAllScreenshots()">${UI_STRINGS.removeAllImages[this.currentLang]}</button>
+      </div>
+    `;
   }
 
   handleScreenshotDrop(event) {
@@ -918,13 +986,15 @@ class App {
   async processScreenshotFiles(files) {
     if (!files || files.length === 0) return;
 
-    const allowedTypes = ['image/png', 'image/jpeg', 'image/webp'];
-    const validFiles = files.filter(file => allowedTypes.includes(file.type));
+    const validFiles = files.filter(file =>
+      file.type.startsWith('image/') || /\.(png|jpe?g|webp|gif|bmp|avif|tiff?)$/i.test(file.name)
+    );
     if (validFiles.length !== files.length) {
       alert(UI_STRINGS.unsupportedImage[this.currentLang]);
       return;
     }
-    if (files.length > 10) {
+    const existingResults = this.uploadedImageResults || [];
+    if (existingResults.length + files.length > 10) {
       alert(UI_STRINGS.tooManyImages[this.currentLang]);
       return;
     }
@@ -935,27 +1005,24 @@ class App {
     previewBox.innerHTML = `<em>${UI_STRINGS.processingImages[this.currentLang].replace('{count}', files.length)}</em>`;
 
     try {
-      const results = [];
+      const newResults = [];
       for (const file of files) {
-        results.push(await window.scamDetector.processImage(file));
+        newResults.push(await window.scamDetector.processImage(file));
       }
 
+      const results = [...existingResults, ...newResults];
       this.uploadedImageResults = results;
-      previewBox.innerHTML = `
-        <div class="uploaded-images-grid">
-          ${results.map((result, index) => `
-            <figure class="uploaded-image-preview">
-              <img src="${result.imageUrl}" alt="${UI_STRINGS.uploadedScreenshot[this.currentLang]} ${index + 1}">
-              <figcaption>${UI_STRINGS.uploadedScreenshot[this.currentLang]} ${index + 1}</figcaption>
-            </figure>
-          `).join('')}
-        </div>
-        <p class="small-text mt-3" style="color: var(--text-muted);">${UI_STRINGS.extractedTextReady[this.currentLang]} (${results.length})</p>
-      `;
-
+      this.renderUploadedImageResults();
+      const detectedText = results.map(result => (result.text || '').trim()).filter(Boolean).join('\n\n');
       const textarea = document.getElementById('scannerTextInput');
       if (textarea) {
-        textarea.value = results.map(result => result.text).join('\n\n');
+        textarea.value = detectedText;
+      }
+      if (!detectedText) {
+        const previewBox = document.getElementById('imagePreviewBox');
+        if (previewBox) {
+          previewBox.insertAdjacentHTML('beforeend', `<p role="alert" class="mt-3">${UI_STRINGS.noTextDetected[this.currentLang]}</p>`);
+        }
       }
     } catch (error) {
       console.error('[App] Failed to process uploaded image(s):', error);
@@ -966,8 +1033,9 @@ class App {
   handleScanSubmit() {
     const textarea = document.getElementById('scannerTextInput');
     const text = (textarea ? textarea.value : "").trim();
+    const uploadedImages = this.uploadedImageResults || [];
 
-    if (!text || text.length < 5) {
+    if ((!text || text.length < 5) && uploadedImages.length === 0) {
       alert(UI_STRINGS.enterMessageAlert[this.currentLang]);
       return;
     }
@@ -990,16 +1058,53 @@ class App {
         <span class="sound-wave-anim" style="width: 20px; height: 20px;"></span>
         <h4 style="margin-top: 0.5rem; color: #1E3A8A;">${UI_STRINGS.processingInput[this.currentLang]}</h4>
         <p style="color: var(--text-muted); font-size: 0.88rem;">${UI_STRINGS.extractingKeywords[this.currentLang]}</p>
+        ${uploadedImages.length ? `<p id="visualProgressMessage" class="small-text">${UI_STRINGS.loadingVisualModel[this.currentLang]}</p>` : ''}
       </div>
     `;
 
-    setTimeout(() => {
-      const analysis = window.scamDetector.analyze(text);
-      this.renderScanResults(analysis);
+    setTimeout(async () => {
+      const visualAnalyses = [];
+      let visualAnalysisFailed = false;
+      for (let index = 0; index < uploadedImages.length; index++) {
+        const progressMessage = document.getElementById('visualProgressMessage');
+        if (progressMessage) {
+          progressMessage.textContent = UI_STRINGS.analyzingImage[this.currentLang]
+            .replace('{current}', index + 1)
+            .replace('{total}', uploadedImages.length);
+        }
+        try {
+          const visualText = await window.scamDetector.analyzeImage(
+            uploadedImages[index].imageUrl,
+            (progress) => {
+              const status = document.getElementById('visualProgressMessage');
+              if (status && progress?.status === 'progress' && Number.isFinite(progress.progress)) {
+                status.textContent = UI_STRINGS.visualModelProgress[this.currentLang]
+                  .replace('{progress}', Math.round(progress.progress));
+              }
+            }
+          );
+          visualAnalyses.push(visualText);
+        } catch (error) {
+          console.error('[App] Failed to analyze uploaded image visually:', error);
+          visualAnalysisFailed = true;
+          break;
+        }
+      }
+
+      const analysis = text.length >= 5
+        ? window.scamDetector.analyze(text)
+        : {
+          rawText: '',
+          riskLevel: 'uncertain',
+          clues: [],
+          isLegitBank: false,
+          modelPrediction: { supported: false, reason: 'no-text' }
+        };
+      this.renderScanResults(analysis, visualAnalyses, visualAnalysisFailed);
     }, 450);
   }
 
-  renderScanResults(analysis) {
+  renderScanResults(analysis, visualAnalyses = [], visualAnalysisFailed = false) {
     const lang = this.currentLang;
     const resultsArea = document.getElementById('scannerResultsArea');
     if (!resultsArea || !analysis) return;
@@ -1041,23 +1146,53 @@ class App {
 
     // Action Advice HTML
     let adviceHtml = '';
+    let adviceLines = [];
     if (analysis.clues && analysis.clues.length > 0) {
       adviceHtml = analysis.clues.map(c => `
         <p>• ${c.actionAdvice[lang] || c.actionAdvice['en']}</p>
       `).join('');
+      adviceLines = analysis.clues.map(c => c.actionAdvice[lang] || c.actionAdvice['en']);
     } else if (analysis.isLegitBank) {
+      adviceLines = [
+        UI_STRINGS.legitimateTransaction[lang],
+        UI_STRINGS.neverSharePin[lang]
+      ];
       adviceHtml = `
-        <p>• ${UI_STRINGS.legitimateTransaction[lang]}</p>
-        <p>• ${UI_STRINGS.neverSharePin[lang]}</p>
+        ${adviceLines.map(advice => `<p>• ${advice}</p>`).join('')}
       `;
     } else {
+      adviceLines = [UI_STRINGS.verifySender[lang]];
       adviceHtml = `
-        <p>• ${UI_STRINGS.verifySender[lang]}</p>
+        <p>• ${adviceLines[0]}</p>
       `;
     }
 
-    const narrationScript = `${riskTitle}. ${analysis.clues.map(c => (c.actionAdvice[lang] || c.actionAdvice['en'])).join(' ')}`;
+    const solutionPrefix = lang === 'te'
+      ? 'తదుపరి చర్య:'
+      : lang === 'kn'
+        ? 'ಮುಂದಿನ ಕ್ರಮ:'
+        : 'Next step:';
+    const narrationScript = `${riskTitle}. ${solutionPrefix} ${adviceLines.join(' ')}`;
     this.currentScannerNarration = narrationScript;
+    const modelPrediction = analysis.modelPrediction;
+    const modelHtml = !modelPrediction || !modelPrediction.supported
+      ? `<p>${modelPrediction?.reason === 'no-text' ? UI_STRINGS.modelNoText[lang] : UI_STRINGS.modelUnsupported[lang]}</p>`
+      : `
+        <p><strong>${UI_STRINGS.modelScore[lang]}: ${Math.round(modelPrediction.score * 100)}%</strong></p>
+        <p>${modelPrediction.flagged ? UI_STRINGS.modelScamSignal[lang] : UI_STRINGS.modelNoSignal[lang]}</p>
+      `;
+    const visualAnalysisHtml = visualAnalyses.length || visualAnalysisFailed
+      ? `
+        <div class="ai-classifier-result">
+          <strong>${UI_STRINGS.visualAnalysisTitle[lang]}</strong>
+          ${visualAnalyses.map((result, index) => `
+            <p><strong>${UI_STRINGS.uploadedScreenshot[lang]} ${index + 1}:</strong> ${escapeHtml(result)}</p>
+          `).join('')}
+          ${visualAnalysisFailed ? `<p role="alert">${UI_STRINGS.visualAnalysisError[lang]}</p>` : ''}
+          <p class="small-text">${UI_STRINGS.visualAnalysisDisclaimer[lang]}</p>
+        </div>
+      `
+      : '';
 
     resultsArea.innerHTML = `
       <div class="card analysis-results-card">
@@ -1066,17 +1201,23 @@ class App {
           <span class="risk-icon-large">${riskIcon}</span>
           <div class="risk-title-large">${riskTitle}</div>
           <div class="risk-confidence-pill">
-            ${UI_STRINGS.confidenceScore[lang]} ${analysis.confidenceScore}% • ${UI_STRINGS.heuristicMatch[lang]}
+            ${UI_STRINGS.heuristicMatch[lang]}
           </div>
         </div>
 
         <!-- Step 3 & 4: Processed Clues -->
         <div class="clues-wrapper">
           <h4>${UI_STRINGS.detectedClues[lang]}</h4>
+          <div class="ai-classifier-result">
+            <strong>${UI_STRINGS.localModelTitle[lang]}</strong>
+            ${modelHtml}
+            <p class="small-text">${UI_STRINGS.modelDisclaimer[lang]}</p>
+          </div>
           <div class="extracted-box">
-            <strong>${UI_STRINGS.inputAnalyzed[lang]}</strong> "${analysis.rawText.slice(0, 180)}${analysis.rawText.length > 180 ? '...' : ''}"
+            <strong>${UI_STRINGS.inputAnalyzed[lang]}</strong> "${escapeHtml(analysis.rawText.slice(0, 180))}${analysis.rawText.length > 180 ? '...' : ''}"
           </div>
           ${cluesHtml}
+          ${visualAnalysisHtml}
         </div>
 
         <!-- Step 6: Explain + Protect -->
@@ -1106,6 +1247,23 @@ class App {
     `;
 
     resultsArea.scrollIntoView({ behavior: 'smooth' });
+
+    const voiceButton = document.getElementById('scannerVoiceBtn');
+    if (window.audioCtrl) {
+      if (voiceButton) {
+        voiceButton.innerHTML = `<span class="sound-wave-anim"></span> ${UI_STRINGS.stopVoice[lang]}`;
+      }
+      window.audioCtrl.speak(
+        narrationScript,
+        lang,
+        null,
+        () => {
+          if (voiceButton) {
+            voiceButton.innerHTML = UI_STRINGS.listenVoice[lang];
+          }
+        }
+      );
+    }
   }
 
   toggleScannerVoice() {

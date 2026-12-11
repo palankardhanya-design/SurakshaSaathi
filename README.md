@@ -20,9 +20,9 @@ Unlike passive educational posters or generic English videos, SurakshaSaathi imm
 1. **Real-Time Scam Scanner & 6-Step System Flow (Matching Project Architecture):**
    - **Step 1:** Choose Telugu, Kannada, or English.
    - **Step 2:** User submits suspicious content (paste message, upload screenshot, or describe phone call).
-   - **Step 3:** Input processing (extract text, OCR metadata, detect language & clues).
-   - **Step 4:** Heuristic Scam Detection Engine (analyzes Digital Arrest, UPI reverse charges, spoof apps, malicious APKs).
-   - **Step 5:** Tri-state Risk Assessment (🔴 High Risk / 🟡 Uncertain / 🟢 Lower Risk) with confidence percentage.
+   - **Step 3:** Extract readable text with OCR and inspect uploaded screenshots directly with a local vision-language model.
+   - **Step 4:** Combine OCR text classification and explainable scam-pattern rules (Digital Arrest, UPI reverse charges, spoof apps, malicious APKs); show visual observations separately as supporting evidence.
+   - **Step 5:** Tri-state Risk Assessment (🔴 High Risk / 🟡 Uncertain / 🟢 Lower Risk), including the model's scam-like score (not a guarantee or calibrated confidence).
    - **Step 6:** Explain + Protect (vernacular warning explanation, actionable next steps, and **🔊 Voice Audio narration**).
 
 2. **Multilingual Trilingual Engine (One-Tap Switch):**
@@ -46,6 +46,10 @@ Unlike passive educational posters or generic English videos, SurakshaSaathi imm
 
 6. **Offline-First PWA:**
    - Full Service Worker (`sw.js`) and Web Manifest (`manifest.json`) supporting offline caching, homescreen installation, and entry-level Android devices without internet.
+   - Scam classification and screenshot analysis run locally in the browser; uploaded images and message text are not sent to an AI inference service.
+   - The first screenshot analysis requires downloading about 260 MB of model files from Hugging Face and the ONNX WebAssembly runtime from jsDelivr. The model files are cached by the browser for later use.
+   - The visual model is general-purpose, English-oriented, and not scam-trained. Its observations can be wrong and do not automatically change the risk level.
+   - The classifier is trained mainly on English SMS and is a second opinion only. Telugu/Kannada-script text is not supported by this model; see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) for evaluation and training-data limitations.
 
 ---
 
@@ -63,7 +67,10 @@ surakshasaati/
 │   └── icon-512.svg      # PWA 512x512 SVG App Icon
 └── scripts/
     ├── app.js            # Main UI navigation, routing, and state manager
-    ├── detector.js       # Real-time Scam Detection Engine (6-Step flow)
+    ├── detector.js       # OCR, local classifier, and scam-pattern rules
+    ├── visual-analyzer.js # Local screenshot vision-language analysis
+    ├── scam-sms-classifier.js  # Browser inference for the local text model
+    ├── scam-sms-model.json     # Model weights (about 128 KB)
     ├── scenarios.js      # Multilingual branching scenario decision trees
     ├── quiz.js           # Pre-test and post-test evaluation assessment engine
     └── audio.js          # Speech synthesis and offline audio tone controller
@@ -73,24 +80,13 @@ surakshasaati/
 
 ## 🖥️ How to Run & Demo for Review 1
 
-### Option 1: Instant Local HTTP Server (Recommended for PWA Service Workers)
-Open PowerShell inside this folder and run:
+Install the dependencies and start Vite from PowerShell in this folder:
 
 ```powershell
-python -m http.server 8080
+npm install
+npm run dev
 ```
-Then open your browser at:
-```text
-http://localhost:8080
-```
-
-### Option 2: Using Node.js `npx serve`
-```powershell
-npx serve .
-```
-
-### Option 3: Direct File Launch
-Double-click `index.html` to open directly in any modern browser (Chrome, Edge, Firefox).
+Open the local URL printed by Vite (by default, `http://localhost:5173`). Do not open `index.html` directly or use a plain static file server: the OCR and visual-analysis modules require Vite to resolve their dependencies.
 
 ---
 

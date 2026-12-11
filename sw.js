@@ -1,16 +1,11 @@
-const CACHE_NAME = 'surakshasaathi-v1.2';
+const CACHE_NAME = 'surakshasaathi-v1.5';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',
-  './styles.css',
-  './manifest.json',
   './scripts/app.js',
-  './scripts/detector.js',
   './scripts/scenarios.js',
   './scripts/quiz.js',
-  './scripts/audio.js',
-  './icons/icon-192.svg',
-  './icons/icon-512.svg'
+  './scripts/audio.js'
 ];
 
 self.addEventListener('install', (event) => {
@@ -56,11 +51,16 @@ self.addEventListener('fetch', (event) => {
         });
         return cachedResponse;
       }
-      return fetch(event.request).catch(() => {
-        // Fallback to cached index.html for navigation requests
-        if (event.request.mode === 'navigate') {
-          return caches.match('./index.html');
+      return fetch(event.request).then((networkResponse) => {
+        if (networkResponse.ok && new URL(event.request.url).origin === self.location.origin) {
+          event.waitUntil(
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, networkResponse.clone()))
+          );
         }
+        return networkResponse;
+      }).catch(() => {
+        if (event.request.mode === 'navigate') return caches.match('./index.html');
+        throw new Error(`Network request failed: ${event.request.url}`);
       });
     })
   );
