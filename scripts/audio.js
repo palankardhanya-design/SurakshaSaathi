@@ -1,11 +1,28 @@
 // SurakshaSaathi - Audio & TTS Synthesis Controller
 // Uses Web Speech API with fallback synthetic sound tones via Web Audio API
 
+const RISK_LABEL_PRONUNCIATIONS = {
+  te: {
+    'అధిక ప్రమాదం.': 'Adhika pramadam.',
+    'అనిశ్చిత ప్రమాదం.': 'Anischita pramadam.',
+    'తక్కువ ప్రమాదం.': 'Takkuva pramadam.'
+  },
+  kn: {
+    'ಹೆಚ್ಚಿನ ಅಪಾಯ.': 'Heccina apaya.',
+    'ಅನುಮಾನಾಸ್ಪದ: ಜಾಗರೂಕರಾಗಿರಿ': 'Anumanaspada. Jagarookaragiri.',
+    'ಕಡಿಮೆ ಅಪಾಯ.': 'Kadime apaya.'
+  }
+};
+
 class AudioController {
   constructor() {
     this.synth = window.speechSynthesis || null;
     this.isSpeaking = false;
     this.currentUtterance = null;
+    this.pendingSpeechTimer = null;
+    this.currentAudioSource = null;
+    this.currentAudioRequest = null;
+    this.audioGeneration = 0;
     this.audioCtx = null;
   }
 
@@ -17,7 +34,9 @@ class AudioController {
       }
     }
     if (this.audioCtx && this.audioCtx.state === 'suspended') {
-      this.audioCtx.resume();
+      this.audioCtx.resume().catch(error => {
+        console.warn('[AudioController] Could not resume audio:', error);
+      });
     }
     return this.audioCtx;
   }
@@ -59,57 +78,207 @@ class AudioController {
   }
 
   // Speak text in vernacular language (Telugu, Kannada, or English)
-  speak(text, lang = 'en', onStart = null, onEnd = null) {
+  speak(text, lang = 'en', onStart = null, onEnd = null, onError = null) {
+    if (lang === 'te' || lang === 'kn') {
+      const deviceSpeech = this.getDeviceSpeech(text, lang);
+      if (deviceSpeech && (deviceSpeech.nativeVoice || !deviceSpeech.voicesAvailable)) {
+        this.speakWithDevice(deviceSpeech, onStart, onEnd, onError);
+        return true;
+      }
+      this.speakWithAzure(text, lang, onStart, onEnd, onError, deviceSpeech);
+      return true;
+    }
+
+    this.speakWithDevice({ text, langTag: 'en-IN' }, onStart, onEnd, onError);
+    return true;
+  }
+
+  getDeviceSpeech(text, lang) {
     if (!this.synth) {
-      console.warn('[AudioController] SpeechSynthesis not supported');
+      return null;
+    }
+
+    const langTag = lang === 'te' ? 'te-IN' : 'kn-IN';
+    const voices = this.synth.getVoices();
+    const nativeVoice = voices.find(voice =>
+      voice.lang.toLowerCase() === langTag.toLowerCase()
+      || voice.lang.toLowerCase().startsWith(`${lang}-`)
+    );
+    if (nativeVoice) {
+      return { text, langTag, voice: nativeVoice, nativeVoice: true, voicesAvailable: true };
+    }
+
+    const pronunciation = RISK_LABEL_PRONUNCIATIONS[lang][text];
+    return {
+      text: pronunciation || text,
+      langTag: pronunciation ? 'en-IN' : langTag,
+      voice: pronunciation
+        ? voices.find(voice => voice.lang.toLowerCase() === 'en-in')
+          || voices.find(voice => voice.lang.toLowerCase().startsWith('en-'))
+        : undefined,
+      nativeVoice: false,
+      voicesAvailable: voices.length > 0
+    };
+  }
+
+  speakWithDevice({ text, langTag, voice }, onStart, onEnd, onError) {
+    if (!this.synth) {
+      const error = new Error('Browser speech synthesis is not supported.');
+      console.warn('[AudioController]', error.message);
+      if (onError) onError(error);
       if (onEnd) onEnd();
-      return;
+      return false;
     }
 
     this.stop();
 
     const utterance = new SpeechSynthesisUtterance(text);
     this.currentUtterance = utterance;
-
-    // Map language code to BCP 47 tags
-    let langTag = 'en-IN';
-    if (lang === 'te') langTag = 'te-IN';
-    else if (lang === 'kn') langTag = 'kn-IN';
+    this.isSpeaking = true;
 
     utterance.lang = langTag;
-    // Elder-friendly pacing: 0.9x speed for crystal-clear clarity
-    utterance.rate = 0.9;
+    // Slower pacing keeps short alerts easier to understand.
+    utterance.rate = 0.85;
     utterance.pitch = 1.0;
 
-    // Pick best matching voice if available
-    const voices = this.synth.getVoices();
-    const matchedVoice = voices.find(v => v.lang === langTag || v.lang.startsWith(lang));
-    if (matchedVoice) {
-      utterance.voice = matchedVoice;
-    }
+    if (voice) utterance.voice = voice;
 
     utterance.onstart = () => {
+      if (this.currentUtterance !== utterance) return;
       this.isSpeaking = true;
       if (onStart) onStart();
     };
 
     utterance.onend = () => {
-      this.isSpeaking = false;
-      this.currentUtterance = null;
-      if (onEnd) onEnd();
+      this.finishUtterance(utterance, onEnd);
     };
 
     utterance.onerror = (err) => {
       console.warn('[AudioController] Speech error:', err);
-      this.isSpeaking = false;
-      this.currentUtterance = null;
-      if (onEnd) onEnd();
+      if (onError) onError(err);
+      this.finishUtterance(utterance, onEnd);
     };
 
-    this.synth.speak(utterance);
+    this.pendingSpeechTimer = window.setTimeout(() => {
+      this.pendingSpeechTimer = null;
+      if (this.currentUtterance !== utterance) return;
+
+      try {
+        if (this.synth.paused) this.synth.resume();
+        this.synth.speak(utterance);
+      } catch (error) {
+        console.error('[AudioController] Could not start speech:', error);
+        if (onError) onError(error);
+        this.finishUtterance(utterance, onEnd);
+      }
+    }, 100);
+    return true;
+  }
+
+  speakWithAzure(text, lang, onStart, onEnd, onError, deviceFallback = null) {
+    this.stop();
+    const generation = this.audioGeneration;
+    const audioContext = this.getAudioContext();
+    if (!audioContext) {
+      const error = new Error('Web Audio is not supported by this browser.');
+      this.handleAzureSpeechError(error, generation, onStart, onEnd, onError, deviceFallback);
+      return;
+    }
+
+    this.isSpeaking = true;
+    const controller = new AbortController();
+    this.currentAudioRequest = controller;
+    let resumePromise;
+    try {
+      resumePromise = audioContext.state === 'suspended'
+        ? audioContext.resume()
+        : Promise.resolve();
+    } catch (error) {
+      this.handleAzureSpeechError(error, generation, onStart, onEnd, onError, deviceFallback);
+      return;
+    }
+
+    this.requestAzureSpeech(text, lang, audioContext, resumePromise, controller, generation, onStart, onEnd, onError, deviceFallback);
+  }
+
+  async requestAzureSpeech(text, lang, audioContext, resumePromise, controller, generation, onStart, onEnd, onError, deviceFallback) {
+    try {
+      const response = await fetch('/api/speech', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text, language: lang }),
+        signal: controller.signal
+      });
+      if (!response.ok) {
+        const result = await response.json().catch(() => ({}));
+        throw new Error(result.error || `Speech service returned HTTP ${response.status}.`);
+      }
+
+      const audioData = await response.arrayBuffer();
+      await resumePromise;
+      if (generation !== this.audioGeneration) return;
+
+      const audioBuffer = await audioContext.decodeAudioData(audioData);
+      if (generation !== this.audioGeneration) return;
+
+      const source = audioContext.createBufferSource();
+      source.buffer = audioBuffer;
+      source.connect(audioContext.destination);
+      source.onended = () => this.finishAzureSpeech(generation, onEnd);
+      this.currentAudioSource = source;
+      source.start();
+      if (onStart) onStart();
+    } catch (error) {
+      if (controller.signal.aborted || generation !== this.audioGeneration) return;
+      this.handleAzureSpeechError(error, generation, onStart, onEnd, onError, deviceFallback);
+    }
+  }
+
+  handleAzureSpeechError(error, generation, onStart, onEnd, onError, deviceFallback) {
+    if (deviceFallback && generation === this.audioGeneration) {
+      console.warn('[AudioController] Azure speech unavailable; using device pronunciation:', error);
+      this.speakWithDevice(deviceFallback, onStart, onEnd, onError);
+      return;
+    }
+    console.error('[AudioController] Azure speech failed:', error);
+    if (onError) onError(error);
+    this.finishAzureSpeech(generation, onEnd);
+  }
+
+  finishAzureSpeech(generation, onEnd) {
+    if (generation !== this.audioGeneration) return;
+    this.isSpeaking = false;
+    this.currentAudioSource = null;
+    this.currentAudioRequest = null;
+    if (onEnd) onEnd();
+  }
+
+  finishUtterance(utterance, onEnd) {
+    if (this.currentUtterance !== utterance) return;
+    this.isSpeaking = false;
+    this.currentUtterance = null;
+    if (onEnd) onEnd();
   }
 
   stop() {
+    this.audioGeneration += 1;
+    if (this.pendingSpeechTimer !== null) {
+      window.clearTimeout(this.pendingSpeechTimer);
+      this.pendingSpeechTimer = null;
+    }
+    if (this.currentAudioRequest) {
+      this.currentAudioRequest.abort();
+      this.currentAudioRequest = null;
+    }
+    if (this.currentAudioSource) {
+      this.currentAudioSource.onended = null;
+      try {
+        this.currentAudioSource.stop();
+      } catch (error) {
+        console.warn('[AudioController] Could not stop audio:', error);
+      }
+      this.currentAudioSource = null;
+    }
     if (this.synth) {
       this.synth.cancel();
       this.isSpeaking = false;

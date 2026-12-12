@@ -1,4 +1,4 @@
-const CACHE_NAME = 'surakshasaathi-v1.5';
+const CACHE_NAME = 'surakshasaathi-v2.9';
 const ASSETS_TO_CACHE = [
   './',
   './index.html',

@@ -1,13 +1,11 @@
 @echo off
-title SurakshaSaathi Server
+cd /d "%~dp0"
+title SurakshaSaathi Development Server
 echo ==========================================================
-echo       SurakshaSaathi PWA - Local Development Server
+echo       SurakshaSaathi PWA - Development Server
 echo ==========================================================
 echo.
-echo Opening app at: http://127.0.0.1:8000
+echo The app and Azure Speech proxy will run on http://localhost:5173
 echo.
-echo [INFO] Press Ctrl+C in this terminal whenever you want to STOP.
-echo.
-timeout /t 1 >nul
-start "" "http://127.0.0.1:8000"
-python -m http.server 8000
+call npm run dev
+pause

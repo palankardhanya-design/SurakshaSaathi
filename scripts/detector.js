@@ -6,6 +6,8 @@
 import { createWorker } from 'tesseract.js';
 import { classifySms } from './scam-sms-classifier.js';
 
+const MAX_IMAGE_DIMENSION = 2048;
+
 const SCAM_PATTERNS = [
   // Category 1: Digital Arrest & Law Enforcement Extortion
   {
@@ -212,18 +214,31 @@ class ScamDetector {
 
   // Reads text from the uploaded screenshot with on-device browser OCR.
   async processImage(file) {
-    const bitmap = await createImageBitmap(file);
+    let bitmap;
+    try {
+      bitmap = await createImageBitmap(file);
+    } catch (error) {
+      if (!/image\/hei[cf]/i.test(file.type) && !/\.hei[cf]$/i.test(file.name)) {
+        throw error;
+      }
+
+      const { default: convertHeic } = await import('heic2any');
+      const converted = await convertHeic({ blob: file, toType: 'image/jpeg', quality: 0.9 });
+      bitmap = await createImageBitmap(Array.isArray(converted) ? converted[0] : converted);
+    }
+
     const canvas = document.createElement('canvas');
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
+    const scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(bitmap.width, bitmap.height));
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
     try {
       const context = canvas.getContext('2d');
       if (!context) throw new Error('Could not create a canvas to process the image.');
-      context.drawImage(bitmap, 0, 0);
+      context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
     } finally {
       bitmap.close();
     }
-    const dataUrl = canvas.toDataURL('image/png');
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.92);
 
     const worker = await this.getOcrWorker();
     const result = await worker.recognize(dataUrl);

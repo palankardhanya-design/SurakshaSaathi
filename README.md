@@ -20,10 +20,10 @@ Unlike passive educational posters or generic English videos, SurakshaSaathi imm
 1. **Real-Time Scam Scanner & 6-Step System Flow (Matching Project Architecture):**
    - **Step 1:** Choose Telugu, Kannada, or English.
    - **Step 2:** User submits suspicious content (paste message, upload screenshot, or describe phone call).
-   - **Step 3:** Extract readable text with OCR and inspect uploaded screenshots directly with a local vision-language model.
-   - **Step 4:** Combine OCR text classification and explainable scam-pattern rules (Digital Arrest, UPI reverse charges, spoof apps, malicious APKs); show visual observations separately as supporting evidence.
+   - **Step 3:** Extract readable text from screenshots with on-device OCR.
+   - **Step 4:** Combine OCR text classification and explainable scam-pattern rules (Digital Arrest, UPI reverse charges, spoof apps, malicious APKs).
    - **Step 5:** Tri-state Risk Assessment (🔴 High Risk / 🟡 Uncertain / 🟢 Lower Risk), including the model's scam-like score (not a guarantee or calibrated confidence).
-   - **Step 6:** Explain + Protect (vernacular warning explanation, actionable next steps, and **🔊 Voice Audio narration**).
+   - **Step 6:** Explain + Protect (vernacular warning explanation, actionable next steps, and **🔊 Voice Audio narration** using voices installed on the device).
 
 2. **Multilingual Trilingual Engine (One-Tap Switch):**
    - **Telugu (తెలుగు)**
@@ -37,7 +37,7 @@ Unlike passive educational posters or generic English videos, SurakshaSaathi imm
    - **Scenario 4 (Malware Protection):** Electricity Disconnection SMS with malicious `.apk` download.
 
 4. **Audio / TTS Voice Guidance:**
-   - Text-to-Speech narration tailored for elders (0.9x speed for clear comprehension) and offline synthesized feedback chimes using Web Audio API.
+   - Text-to-Speech narration tailored for elders (slower pacing for clear comprehension), native-device or Azure neural Telugu/Kannada voices, a short romanized device-voice fallback, and offline synthesized feedback chimes using Web Audio API.
 
 5. **Review 1 Objective 4 Validation (Pre-Test & Post-Test Engine):**
    - **Pre-Test:** Captures baseline cyber vulnerability score.
@@ -47,8 +47,8 @@ Unlike passive educational posters or generic English videos, SurakshaSaathi imm
 6. **Offline-First PWA:**
    - Full Service Worker (`sw.js`) and Web Manifest (`manifest.json`) supporting offline caching, homescreen installation, and entry-level Android devices without internet.
    - Scam classification and screenshot analysis run locally in the browser; uploaded images and message text are not sent to an AI inference service.
-   - The first screenshot analysis requires downloading about 260 MB of model files from Hugging Face and the ONNX WebAssembly runtime from jsDelivr. The model files are cached by the browser for later use.
-   - The visual model is general-purpose, English-oriented, and not scam-trained. Its observations can be wrong and do not automatically change the risk level.
+   - Uploaded photos are processed on-device, resized to a maximum 2048-pixel edge for OCR, and HEIC/HEIF photos are converted locally when the browser cannot decode them.
+   - Scanner voice reads only the risk label. It uses an installed Telugu/Kannada voice when available, otherwise Azure Speech, and falls back to a short romanized phrase through the device's English voice if Azure is unavailable. Uploaded images and source message text remain on-device.
    - The classifier is trained mainly on English SMS and is a second opinion only. Telugu/Kannada-script text is not supported by this model; see [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md) for evaluation and training-data limitations.
 
 ---
@@ -86,7 +86,9 @@ Install the dependencies and start Vite from PowerShell in this folder:
 npm install
 npm run dev
 ```
-Open the local URL printed by Vite (by default, `http://localhost:5173`). Do not open `index.html` directly or use a plain static file server: the OCR and visual-analysis modules require Vite to resolve their dependencies.
+Open the local URL printed by Vite (by default, `http://localhost:5173`). Do not open `index.html` directly or use a plain static file server: the OCR module requires Vite to resolve its dependencies.
+
+To enable clear Azure Telugu/Kannada neural voices, including the scanner's short risk alert, copy `.env.example` to `.env.local`, set `AZURE_SPEECH_KEY` and `AZURE_SPEECH_REGION` from your Azure Speech resource, and restart Vite. Keep the key out of client-side variables (do not prefix it with `VITE_`).
 
 ---
 
